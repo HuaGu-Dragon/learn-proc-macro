@@ -45,6 +45,15 @@ pub fn derive(input: TokenStream) -> TokenStream {
         }
     });
 
+    let call_build = fields.iter().map(|f| {
+        // TODO: Field of tuple struct have no name
+        let ident = &f.ident;
+
+        quote! {
+            #ident: self.#ident.clone().ok_or(concat!(stringify!(#ident), " is not set"))?
+        }
+    });
+
     quote! {
         struct #builder_ident {
             #(#option_fields),*
@@ -52,6 +61,13 @@ pub fn derive(input: TokenStream) -> TokenStream {
 
         impl #builder_ident {
             #(#call_setters)*
+
+            pub fn build(&mut self) -> Result<#ident, Box<dyn std::error::Error>> {
+                Ok(#ident {
+                    #(#call_build),*
+                })
+            }
+
         }
 
         impl #ident {
