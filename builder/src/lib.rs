@@ -1,6 +1,35 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, Data, DataStruct, DeriveInput, Ident};
+use syn::{
+    AngleBracketedGenericArguments, Data, DataStruct, DeriveInput, GenericArgument, Ident,
+    PathArguments, TypePath, parse_macro_input,
+};
+
+fn is_option(input: &syn::Type) -> bool {
+    get_ty(input).is_some()
+}
+
+fn get_ty(input: &syn::Type) -> Option<&syn::Type> {
+    let syn::Type::Path(TypePath { path, .. }) = input else {
+        return None;
+    };
+
+    let syn::PathSegment {
+        ident, arguments, ..
+    } = path.segments.last()?;
+
+    if ident != "Option" {
+        return None;
+    }
+
+    if let PathArguments::AngleBracketed(AngleBracketedGenericArguments { args, .. }) = arguments
+        && let GenericArgument::Type(ty) = args.first()?
+    {
+        Some(ty)
+    } else {
+        None
+    }
+}
 
 #[proc_macro_derive(Builder)]
 pub fn derive(input: TokenStream) -> TokenStream {
@@ -18,8 +47,14 @@ pub fn derive(input: TokenStream) -> TokenStream {
         let ident = &f.ident;
         let ty = &f.ty;
 
-        quote! {
-            #ident: Option<#ty>
+        if is_option(ty) {
+            quote! {
+                #ident: #ty
+            }
+        } else {
+            quote! {
+                #ident: Option<#ty>
+            }
         }
     });
 
@@ -35,7 +70,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
     let call_setters = fields.iter().map(|f| {
         // TODO: Field of tuple struct have no name
         let ident = &f.ident;
-        let ty = &f.ty;
+        let ty = get_ty(&f.ty).unwrap_or(&f.ty);
 
         quote! {
             pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
@@ -49,8 +84,14 @@ pub fn derive(input: TokenStream) -> TokenStream {
         // TODO: Field of tuple struct have no name
         let ident = &f.ident;
 
-        quote! {
-            #ident: self.#ident.clone().ok_or(concat!(stringify!(#ident), " is not set"))?
+        if is_option(&f.ty) {
+            quote! {
+                #ident: self.#ident.clone()
+            }
+        } else {
+            quote! {
+                #ident: self.#ident.clone().ok_or(concat!(stringify!(#ident), " is not set"))?
+            }
         }
     });
 
