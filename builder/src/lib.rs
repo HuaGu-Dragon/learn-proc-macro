@@ -14,6 +14,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
     };
 
     let option_fields = fields.iter().map(|f| {
+        // TODO: Field of tuple struct have no name
         let ident = &f.ident;
         let ty = &f.ty;
 
@@ -23,6 +24,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
     });
 
     let option_fields_none = fields.iter().map(|f| {
+        // TODO: Field of tuple struct have no name
         let ident = &f.ident;
 
         quote! {
@@ -30,9 +32,26 @@ pub fn derive(input: TokenStream) -> TokenStream {
         }
     });
 
+    let call_setters = fields.iter().map(|f| {
+        // TODO: Field of tuple struct have no name
+        let ident = &f.ident;
+        let ty = &f.ty;
+
+        quote! {
+            pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
+                self.#ident = Some(#ident);
+                self
+            }
+        }
+    });
+
     quote! {
         struct #builder_ident {
             #(#option_fields),*
+        }
+
+        impl #builder_ident {
+            #(#call_setters)*
         }
 
         impl #ident {
