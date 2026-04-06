@@ -13,7 +13,9 @@ fn main() {
     #[derive(Builder)]
     pub struct Command {
         executable: String,
-        args: Vec<String>,
+        #[builder(each = "arg")]
+        args: Option<Vec<String>>,
+        #[builder(each = "env")]
         env: Vec<String>,
         current_dir: Option<String>,
     }
