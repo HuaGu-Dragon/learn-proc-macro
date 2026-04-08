@@ -13,7 +13,7 @@ fn main() {
     #[derive(Builder)]
     pub struct Command {
         executable: String,
-        #[builder(each = "arg")]
+        #[builder(eac = "arg")]
         args: Option<Vec<String>>,
         #[builder(each = "env")]
         env: Vec<String>,

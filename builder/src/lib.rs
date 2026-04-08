@@ -41,7 +41,7 @@ where
     }
 }
 
-fn get_each_method_ident(f: &syn::Field) -> Option<Ident> {
+fn get_each_method_ident(f: &syn::Field) -> syn::Result<Option<Ident>> {
     let mut each = None;
     for attr in f.attrs.iter() {
         if attr.path().is_ident("builder") {
@@ -52,16 +52,18 @@ fn get_each_method_ident(f: &syn::Field) -> Option<Ident> {
                     let s: LitStr = value.parse()?;
                     each = Some(s);
 
-                    return Ok(());
+                    Ok(())
+                } else {
+                    Err(syn::Error::new_spanned(
+                        attr.meta.clone(),
+                        "expected `builder(each = \"...\")`",
+                    ))
                 }
-
-                Err(meta.error("expected `builder(each = \"...\")`"))
-            })
-            .unwrap();
+            })?;
         }
     }
 
-    each.map(|e| format_ident!("{}", e.value()))
+    Ok(each.map(|e| format_ident!("{}", e.value())))
 }
 
 #[proc_macro_derive(Builder, attributes(builder))]
@@ -105,43 +107,39 @@ pub fn derive(input: TokenStream) -> TokenStream {
         let ident = f.ident.as_ref().expect("unsupported");
         let ty = get_inner_ty(&f.ty, |ident| ident == "Option").unwrap_or(&f.ty);
 
-        if let Some(method_ident) = get_each_method_ident(f) {
-            let vec_ty = get_inner_ty(ty, |ident| ident == "Vec").unwrap_or(&f.ty);
-            if ident != &method_ident {
-                quote! {
-                    pub fn #method_ident(&mut self, #method_ident: #vec_ty) -> &mut Self {
-                        if let Some(ref mut value) = self.#ident {
-                            value.push(#method_ident);
-                        } else {
-                            self.#ident = Some(vec![#method_ident]);
-                        }
-                        self
-                    }
+        let setters = quote! {
+            pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
+                self.#ident = Some(#ident);
+                self
+            }
+        };
 
-                    pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
-                        self.#ident = Some(#ident);
-                        self
-                    }
-                }
-            } else {
-                quote! {
-                    pub fn #method_ident(&mut self, #method_ident: #vec_ty) -> &mut Self {
-                        if let Some(ref mut value) = self.#ident {
-                            value.push(#method_ident);
-                        } else {
-                            self.#ident = Some(vec![#method_ident]);
+        match get_each_method_ident(f) {
+            Ok(Some(method_ident)) => {
+                let vec_ty = get_inner_ty(ty, |ident| ident == "Vec").unwrap_or(&f.ty);
+
+                if ident != &method_ident {
+                    quote! {
+                        pub fn #method_ident(&mut self, #method_ident: #vec_ty) -> &mut Self {
+                            if let Some(ref mut value) = self.#ident {
+                                value.push(#method_ident);
+                            } else {
+                                self.#ident = Some(vec![#method_ident]);
+                            }
+                            self
                         }
-                        self
+
+                        #setters
+                    }
+                } else {
+                    quote! {
+                        #setters
                     }
                 }
             }
-        } else {
-            quote! {
-                pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
-                    self.#ident = Some(#ident);
-                    self
-                }
-            }
+
+            Ok(None) => quote! { #setters },
+            Err(e) => e.into_compile_error(),
         }
     });
 
