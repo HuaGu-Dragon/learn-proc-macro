@@ -88,7 +88,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
             }
         } else {
             quote! {
-                #ident: Option<#ty>
+                #ident: ::std::option::Option<#ty>
             }
         }
     });
@@ -98,7 +98,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
         let ident = &f.ident;
 
         quote! {
-            #ident: None
+            #ident: ::std::option::Option::None
         }
     });
 
@@ -109,7 +109,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
 
         let setters = quote! {
             pub fn #ident(&mut self, #ident: #ty) -> &mut Self {
-                self.#ident = Some(#ident);
+                self.#ident = ::std::option::Option::Some(#ident);
                 self
             }
         };
@@ -121,10 +121,10 @@ pub fn derive(input: TokenStream) -> TokenStream {
                 if ident != &method_ident {
                     quote! {
                         pub fn #method_ident(&mut self, #method_ident: #vec_ty) -> &mut Self {
-                            if let Some(ref mut value) = self.#ident {
+                            if let ::std::option::Option::Some(ref mut value) = self.#ident {
                                 value.push(#method_ident);
                             } else {
-                                self.#ident = Some(vec![#method_ident]);
+                                self.#ident = ::std::option::Option::Some(vec![#method_ident]);
                             }
                             self
                         }
@@ -170,8 +170,8 @@ pub fn derive(input: TokenStream) -> TokenStream {
         impl #builder_ident {
             #(#call_setters)*
 
-            pub fn build(&mut self) -> Result<#ident, Box<dyn std::error::Error>> {
-                Ok(#ident {
+            pub fn build(&mut self) -> ::std::result::Result<#ident, ::std::boxed::Box<dyn std::error::Error>> {
+                ::std::result::Result::Ok(#ident {
                     #(#call_build),*
                 })
             }
