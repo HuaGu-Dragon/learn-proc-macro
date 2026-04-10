@@ -53,8 +53,9 @@ impl From<SeqInput> for TokenStream {
 impl SeqInput {
     fn expand(&self, input: proc_macro2::TokenStream, n: usize) -> proc_macro2::TokenStream {
         let mut stream = proc_macro2::TokenStream::new();
+        let mut input = input.into_iter().peekable();
 
-        for tt in input {
+        while let Some(tt) = input.next() {
             match tt {
                 proc_macro2::TokenTree::Group(group) => {
                     let content = self.expand(group.stream(), n);
@@ -66,6 +67,32 @@ impl SeqInput {
                     let mut lit = Literal::usize_unsuffixed(n);
                     lit.set_span(ident.span());
                     stream.extend(std::iter::once(lit));
+                }
+                proc_macro2::TokenTree::Ident(ref ident) => {
+                    if let Some(proc_macro2::TokenTree::Punct(punct)) = input.peek()
+                        && punct.as_char() == '~'
+                    {
+                        // consume the tilde
+                        input.next();
+
+                        let Some(proc_macro2::TokenTree::Ident(num)) = input.next() else {
+                            panic!("expected an identifier after tilde");
+                        };
+
+                        if num != self.ident {
+                            panic!(
+                                "Unexpected identifier after tilde: {}, expected: {}",
+                                num, self.ident
+                            )
+                        }
+
+                        // TODO: handle `f~N~_suffix`
+                        let ident = proc_macro2::Ident::new(&format!("{ident}{n}"), ident.span());
+
+                        stream.extend(std::iter::once(proc_macro2::TokenTree::Ident(ident)));
+                    } else {
+                        stream.extend(std::iter::once(tt));
+                    }
                 }
                 _ => stream.extend(std::iter::once(tt)),
             }
