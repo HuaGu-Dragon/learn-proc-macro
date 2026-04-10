@@ -58,8 +58,9 @@ impl SeqInput {
             match tt {
                 proc_macro2::TokenTree::Group(group) => {
                     let content = self.expand(group.stream(), n);
-                    let group = proc_macro2::Group::new(group.delimiter(), content);
-                    stream.extend(std::iter::once(proc_macro2::TokenTree::Group(group)));
+                    let mut new_group = proc_macro2::Group::new(group.delimiter(), content);
+                    new_group.set_span(group.span());
+                    stream.extend(std::iter::once(proc_macro2::TokenTree::Group(new_group)));
                 }
                 proc_macro2::TokenTree::Ident(ident) if ident == self.ident => {
                     let mut lit = Literal::usize_unsuffixed(n);
