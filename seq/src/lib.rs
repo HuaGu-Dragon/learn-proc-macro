@@ -11,8 +11,9 @@ pub fn seq(input: TokenStream) -> TokenStream {
 
 struct SeqInput {
     ident: syn::Ident,
-    from: syn::LitInt,
-    to: syn::LitInt,
+    from: usize,
+    to: usize,
+    inclusive: bool,
     content: proc_macro2::TokenStream,
 }
 
@@ -21,18 +22,27 @@ impl syn::parse::Parse for SeqInput {
         let ident = input.parse::<syn::Ident>()?;
         input.parse::<syn::Token![in]>()?;
         let from = input.parse::<syn::LitInt>()?;
-        input.parse::<syn::Token![..]>()?;
+        let inclusive = if input.peek(syn::Token![..=]) {
+            input.parse::<syn::Token![..=]>()?;
+            true
+        } else {
+            input.parse::<syn::Token![..]>()?;
+            false
+        };
         let to = input.parse::<syn::LitInt>()?;
 
         let content;
         syn::braced!(content in input);
 
         let content = content.parse()?;
+        let from = from.base10_parse::<usize>().unwrap();
+        let to = to.base10_parse::<usize>().unwrap();
 
         Ok(Self {
             ident,
             from,
             to,
+            inclusive,
             content,
         })
     }
@@ -40,8 +50,6 @@ impl syn::parse::Parse for SeqInput {
 
 impl From<SeqInput> for TokenStream {
     fn from(value: SeqInput) -> Self {
-        let from = value.from.base10_parse::<usize>().unwrap();
-        let to = value.to.base10_parse::<usize>().unwrap();
         let mut found = false;
 
         let out = value.expand(value.content.clone(), Mode::ReplaceSeq, &mut found);
@@ -49,7 +57,8 @@ impl From<SeqInput> for TokenStream {
         if found {
             out.into()
         } else {
-            (from..to)
+            value
+                .range()
                 .map(|n| value.expand(value.content.clone(), Mode::ReplaceIdent(n), &mut found))
                 .collect::<proc_macro2::TokenStream>()
                 .into()
@@ -64,6 +73,14 @@ enum Mode {
 }
 
 impl SeqInput {
+    fn range(&self) -> impl Iterator<Item = usize> {
+        if self.inclusive {
+            self.from..self.to + 1
+        } else {
+            self.from..self.to
+        }
+    }
+
     fn expand(
         &self,
         input: proc_macro2::TokenStream,
@@ -132,13 +149,10 @@ impl SeqInput {
                         unreachable!()
                     };
 
-                    let from = self.from.base10_parse::<usize>().unwrap();
-                    let to = self.to.base10_parse::<usize>().unwrap();
-
                     let content = g.stream();
 
                     stream.extend(
-                        (from..to)
+                        self.range()
                             .map(|n| self.expand(content.clone(), Mode::ReplaceIdent(n), found)),
                     );
 
