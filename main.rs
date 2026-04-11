@@ -6,17 +6,20 @@
 // To run the code:
 //     $ cargo run
 
-fn main() {
-    use derive_builder::Builder;
+use seq::seq;
 
-    #[allow(dead_code)]
-    #[derive(Builder)]
-    pub struct Command {
-        executable: String,
-        #[builder(eac = "arg")]
-        args: Option<Vec<String>>,
-        #[builder(each = "env")]
-        env: Vec<String>,
-        current_dir: Option<String>,
+seq!(N in 0..16 {
+    #[derive(Copy, Clone, PartialEq, Debug)]
+    enum Interrupt {
+        #(
+            Irq~N,
+        )*
     }
+});
+
+fn main() {
+    let interrupt = Interrupt::Irq8;
+
+    assert_eq!(interrupt as u8, 8);
+    assert_eq!(interrupt, Interrupt::Irq8);
 }
