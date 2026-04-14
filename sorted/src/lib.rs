@@ -16,9 +16,7 @@ pub fn sorted(args: TokenStream, input: TokenStream) -> TokenStream {
         )
         .to_compile_error();
 
-        quote! {
-            #err
-        }
+        quote! { #err }
     };
 
     quote! {
@@ -43,7 +41,7 @@ fn check_sorted(e: &syn::ItemEnum) -> proc_macro2::TokenStream {
             )
             .into_compile_error();
 
-            return quote! {#err};
+            return quote! { #err };
         }
 
         array.push(ident);
