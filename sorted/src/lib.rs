@@ -36,7 +36,7 @@ pub fn check(args: TokenStream, input: TokenStream) -> TokenStream {
     let _ = args;
     let mut input = parse_macro_input!(input as syn::ItemFn);
 
-    let mut visitor = Visitor { error: vec![] };
+    let mut visitor = Visitor { error: None };
     visitor.visit_item_fn_mut(&mut input);
     let errors = visitor.error.iter();
 
@@ -48,15 +48,33 @@ pub fn check(args: TokenStream, input: TokenStream) -> TokenStream {
 }
 
 struct Visitor {
-    error: Vec<proc_macro2::TokenStream>,
+    error: Option<proc_macro2::TokenStream>,
 }
 
 impl VisitMut for Visitor {
     fn visit_expr_match_mut(&mut self, i: &mut syn::ExprMatch) {
+        if self.error.is_some() {
+            return;
+        }
+
         i.attrs.retain(|attr| !attr.path().is_ident("sorted"));
 
         let err = check_sorted(i.arms.iter().filter_map(|arm| get_ident(&arm.pat)));
-        self.error.push(err);
+        if !err.is_empty() {
+            self.error.replace(err);
+            return;
+        } else if let Some(ident) = i
+            .arms
+            .iter()
+            .filter(|arm| get_ident(&arm.pat).is_none())
+            .map(|arm| {
+                syn::Error::new_spanned(&arm.pat, "unsupported by #[sorted]").into_compile_error()
+            })
+            .next()
+        {
+            self.error.replace(ident);
+            return;
+        }
 
         visit_mut::visit_expr_match_mut(self, i);
     }
