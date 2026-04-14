@@ -66,14 +66,13 @@ impl VisitMut for Visitor {
         } else if let Some(ident) = i
             .arms
             .iter()
-            .filter(|arm| {
+            .find(|arm| {
                 !matches!(arm.pat, syn::Pat::Ident(_) | syn::Pat::Wild(_))
                     && get_ident(&arm.pat).is_none()
             })
             .map(|arm| {
                 syn::Error::new_spanned(&arm.pat, "unsupported by #[sorted]").into_compile_error()
             })
-            .next()
         {
             self.error.replace(ident);
             return;
