@@ -66,7 +66,10 @@ impl VisitMut for Visitor {
         } else if let Some(ident) = i
             .arms
             .iter()
-            .filter(|arm| get_ident(&arm.pat).is_none())
+            .filter(|arm| {
+                !matches!(arm.pat, syn::Pat::Ident(_) | syn::Pat::Wild(_))
+                    && get_ident(&arm.pat).is_none()
+            })
             .map(|arm| {
                 syn::Error::new_spanned(&arm.pat, "unsupported by #[sorted]").into_compile_error()
             })
@@ -82,28 +85,14 @@ impl VisitMut for Visitor {
 
 fn get_ident(pat: &syn::Pat) -> Option<(String, &syn::Path)> {
     match pat {
-        // syn::Pat::Const(expr_const) => todo!(),
-        // syn::Pat::Ident(pat_ident) => todo!(),
-        // syn::Pat::Lit(expr_lit) => todo!(),
-        // syn::Pat::Macro(expr_macro) => todo!(),
-        // syn::Pat::Or(pat_or) => todo!(),
-        // syn::Pat::Paren(pat_paren) => todo!(),
         syn::Pat::Path(expr_path) => Some((extract_fullpath(&expr_path.path), &expr_path.path)),
-        // syn::Pat::Range(expr_range) => todo!(),
-        // syn::Pat::Reference(pat_reference) => todo!(),
-        // syn::Pat::Rest(pat_rest) => todo!(),
-        // syn::Pat::Slice(pat_slice) => todo!(),
         syn::Pat::Struct(pat_struct) => {
             Some((extract_fullpath(&pat_struct.path), &pat_struct.path))
         }
-        // syn::Pat::Tuple(pat_tuple) => todo!(),
         syn::Pat::TupleStruct(pat_tuple_struct) => Some((
             extract_fullpath(&pat_tuple_struct.path),
             &pat_tuple_struct.path,
         )),
-        // syn::Pat::Type(pat_type) => todo!(),
-        // syn::Pat::Verbatim(token_stream) => todo!(),
-        // syn::Pat::Wild(pat_wild) => todo!(),
         _ => None,
     }
 }
