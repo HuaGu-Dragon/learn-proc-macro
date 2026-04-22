@@ -12,7 +12,38 @@ pub fn derive(input: TokenStream) -> TokenStream {
     let syn::Data::Struct(syn::DataStruct { fields, .. }) = input.data else {
         panic!("Unsupported type")
     };
-    let generics = add_trait_bounds(input.generics, &fields);
+
+    let mut bounds: Vec<syn::LitStr> = vec![];
+    for attr in input.attrs {
+        if attr.path().is_ident("debug") {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("bound") {
+                    let bound = meta.value()?;
+                    bounds.push(bound.parse()?);
+                    return Ok(());
+                }
+
+                Err(meta.error("unrecognized debug"))
+            })
+            .unwrap();
+        }
+    }
+
+    let generics = if bounds.is_empty() {
+        add_trait_bounds(input.generics, &fields)
+    } else {
+        let mut generics = input.generics;
+        for bound in bounds {
+            let predicate: syn::WherePredicate = syn::parse_str(&bound.value()).unwrap();
+
+            generics
+                .make_where_clause()
+                .predicates
+                .push(parse_quote!(#predicate));
+        }
+
+        generics
+    };
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let fields = fields.into_iter().map(|f| {
