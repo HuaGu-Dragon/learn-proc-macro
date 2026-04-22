@@ -1,6 +1,8 @@
+use std::collections::HashSet;
+
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, parse_macro_input, parse_quote};
+use syn::{DeriveInput, parse_macro_input, parse_quote, visit::Visit};
 
 #[proc_macro_derive(CustomDebug, attributes(debug))]
 pub fn derive(input: TokenStream) -> TokenStream {
@@ -40,45 +42,48 @@ pub fn derive(input: TokenStream) -> TokenStream {
     .into()
 }
 
-fn add_trait_bounds(mut generics: syn::Generics, fields: &syn::Fields) -> syn::Generics {
-    for param in &mut generics.params {
-        if let syn::GenericParam::Type(ref mut type_param) = *param
-            && !fields
-                .iter()
-                .filter_map(|f| get_inner_ty(&f.ty, |ident| ident == "PhantomData"))
-                .any(|t| t == &type_param.ident)
-        {
-            type_param.bounds.push(parse_quote!(::std::fmt::Debug));
-        }
-    }
-    generics
+struct TypeVisitor {
+    ty: HashSet<syn::Ident>,
+    path: Vec<syn::TypePath>,
 }
 
-fn get_inner_ty<F>(input: &syn::Type, wrap: F) -> Option<&syn::Ident>
-where
-    F: FnOnce(&syn::Ident) -> bool,
-{
-    let syn::Type::Path(syn::TypePath { path, .. }) = input else {
-        return None;
+impl<'ast> Visit<'ast> for TypeVisitor {
+    fn visit_type_path(&mut self, i: &'ast syn::TypePath) {
+        if !i.path.segments.is_empty() {
+            if let Some(ph) = i.path.segments.last()
+                && ph.ident == "PhantomData"
+            {
+                return;
+            }
+
+            let first = &i.path.segments[0].ident;
+            if self.ty.contains(first) {
+                self.path.push(i.clone());
+            }
+        }
+
+        syn::visit::visit_type_path(self, i);
+    }
+}
+
+fn add_trait_bounds(mut generics: syn::Generics, fields: &syn::Fields) -> syn::Generics {
+    let mut visitor = TypeVisitor {
+        ty: generics.type_params().map(|t| &t.ident).cloned().collect(),
+        path: vec![],
     };
 
-    let syn::PathSegment {
-        ident, arguments, ..
-    } = path.segments.last()?;
-
-    if !wrap(ident) {
-        return None;
+    for field in fields {
+        visitor.visit_field(field);
     }
 
-    if let syn::PathArguments::AngleBracketed(syn::AngleBracketedGenericArguments { args, .. }) =
-        arguments
-        && let syn::GenericArgument::Type(syn::Type::Path(syn::TypePath { path, .. })) =
-            args.first()?
-    {
-        path.get_ident()
-    } else {
-        None
+    for path in visitor.path {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#path: ::std::fmt::Debug));
     }
+
+    generics
 }
 
 fn get_each_method_ident(f: &syn::Field) -> Option<String> {
