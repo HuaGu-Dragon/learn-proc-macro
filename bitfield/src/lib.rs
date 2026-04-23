@@ -12,11 +12,14 @@
 // (macro, trait, struct) through the one bitfield crate.
 pub use bitfield_impl::bitfield;
 
+pub mod checks;
+
 // TODO other things
 
 pub trait Specifier {
     const BITS: usize;
 }
+
 seq::seq!(N in 1..=64 {
     pub struct B~N;
 

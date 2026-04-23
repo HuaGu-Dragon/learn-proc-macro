@@ -97,7 +97,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
         }
 
         impl Specifier for #ident {
-            const BITS: usize = (0 #(+ #size)*) / 8;
+            const BITS: usize = 0 #(+ #size)*;
         }
 
         impl #ident {
@@ -110,6 +110,11 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
             #(#getter)*
             #(#setter)*
         }
+
+
+        const _: () = {
+            let _ = <<[(); (0 #(+ #size)*) % 8] as bitfield::checks::Mod8>::Output as bitfield::checks::TotalSizeIsMultipleOfEightBits>::check;
+        };
     }
     .into()
 }
