@@ -5,32 +5,16 @@
 //
 // To run the code:
 //     $ cargo run
-use derive_debug::CustomDebug;
-use std::fmt::Debug;
+use bitfield::*;
 
-pub trait Trait {
-    type Value;
+#[bitfield]
+pub struct MyFourBytes {
+    a: B1,
+    b: B3,
+    c: B4,
+    d: B24,
 }
-
-#[derive(CustomDebug)]
-#[debug(bound = "T::Value: Debug")]
-pub struct Wrapper<T: Trait> {
-    field: Field<T>,
-}
-
-#[derive(CustomDebug)]
-struct Field<T: Trait> {
-    values: Vec<T::Value>,
-}
-
-fn assert_debug<F: Debug>() {}
 
 fn main() {
-    struct Id;
-
-    impl Trait for Id {
-        type Value = u8;
-    }
-
-    assert_debug::<Wrapper<Id>>();
+    assert_eq!(std::mem::size_of::<MyFourBytes>(), 4);
 }

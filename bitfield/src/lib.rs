@@ -19,6 +19,7 @@ pub trait Specifier {
 }
 seq::seq!(N in 1..=64 {
     pub struct B~N;
+
     impl Specifier for B~N {
         const BITS: usize = N;
     }
