@@ -1,5 +1,3 @@
-use core::panic;
-
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, spanned::Spanned};
@@ -124,7 +122,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 pub fn derive(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as syn::ItemEnum);
 
-    let enum_ident = input.ident;
+    let ident = input.ident;
 
     let size = input.variants.iter().count();
 
@@ -137,30 +135,24 @@ pub fn derive(input: TokenStream) -> TokenStream {
 
     let match_pat = input.variants.iter().map(|v| {
         let ident = &v.ident;
-        let Some((_, expr)) = &v.discriminant else {
-            panic!("")
-        };
 
         quote! {
-            #expr => #enum_ident::#ident
+            x if x == (Self::#ident as u64) => Self::#ident
         }
     });
 
     let match_pat_rev = input.variants.iter().map(|v| {
         let ident = &v.ident;
-        let Some((_, expr)) = &v.discriminant else {
-            panic!("")
-        };
 
         quote! {
-            #enum_ident::#ident => #expr
+            Self::#ident => Self::#ident as u64
         }
     });
 
     quote! {
-        impl ::bitfield::Specifier for #enum_ident {
+        impl ::bitfield::Specifier for #ident {
             const BITS: usize = #size;
-            type Type = #enum_ident;
+            type Type = #ident;
 
             fn from_u64(val: u64) -> Self::Type {
                 match val {
