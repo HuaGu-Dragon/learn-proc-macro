@@ -1,3 +1,5 @@
+use core::panic;
+
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, spanned::Spanned};
@@ -40,14 +42,14 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
                 let bit_width = upper - low;
 
                 let bytes = unsafe { self.data.get_unchecked(byte_start..byte_end) };
-                let mut value = 0 as <#ty as Specifier>::Type;
+                let mut value = 0u64;
                 for (i, &byte) in bytes.iter().enumerate() {
-                    value |= (byte as <#ty as Specifier>::Type) << (i * 8);
+                    value |= (byte as u64) << (i * 8);
                 }
 
                 // Extract bits: shift right and mask
                 let mask = (1 << bit_width) - 1;
-                (value >> bit_offset) & mask
+                <#ty as Specifier>::from_u64((value >> bit_offset) & mask)
             }
         }
     });
@@ -61,6 +63,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 
         quote! {
             pub fn #name(&mut self, value: <#ty as Specifier>::Type) {
+                let value = <#ty as Specifier>::into_u64(value);
                 let low = 0 #(+ #low)*;
                 let upper = 0 #(+ #upper)*;
 
@@ -72,9 +75,9 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 
                 // Read current bytes
                 let bytes = unsafe { self.data.get_unchecked_mut(byte_start..byte_end) };
-                let mut current = 0 as <#ty as Specifier>::Type;
+                let mut current = 0u64;
                 for (i, &byte) in bytes.iter().enumerate() {
-                    current |= (byte as <#ty as Specifier>::Type) << (i * 8);
+                    current |= (byte as u64) << (i * 8);
                 }
 
                 // Create mask and clear old bits
@@ -111,8 +114,66 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 
 
         const _: () = {
-            let _ = <<[(); (0 #(+ #size)*) % 8] as bitfield::checks::Mod8>::Output as bitfield::checks::TotalSizeIsMultipleOfEightBits>::check;
+            <<[(); (0 #(+ #size)*) % 8] as ::bitfield::checks::Mod8>::Output as ::bitfield::checks::TotalSizeIsMultipleOfEightBits>::check;
         };
+    }
+    .into()
+}
+
+#[proc_macro_derive(BitfieldSpecifier)]
+pub fn derive(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as syn::ItemEnum);
+
+    let enum_ident = input.ident;
+
+    let size = input.variants.iter().count();
+
+    let size = if size.is_power_of_two() {
+        let size = size.trailing_zeros() as usize;
+        quote! { #size }
+    } else {
+        quote! {}
+    };
+
+    let match_pat = input.variants.iter().map(|v| {
+        let ident = &v.ident;
+        let Some((_, expr)) = &v.discriminant else {
+            panic!("")
+        };
+
+        quote! {
+            #expr => #enum_ident::#ident
+        }
+    });
+
+    let match_pat_rev = input.variants.iter().map(|v| {
+        let ident = &v.ident;
+        let Some((_, expr)) = &v.discriminant else {
+            panic!("")
+        };
+
+        quote! {
+            #enum_ident::#ident => #expr
+        }
+    });
+
+    quote! {
+        impl ::bitfield::Specifier for #enum_ident {
+            const BITS: usize = #size;
+            type Type = #enum_ident;
+
+            fn from_u64(val: u64) -> Self::Type {
+                match val {
+                    #(#match_pat,)*
+                    _ => unsafe { ::std::hint::unreachable_unchecked() }
+                }
+            }
+            fn into_u64(val: Self::Type) -> u64 {
+                match val {
+                    #(#match_pat_rev,)*
+                }
+            }
+        }
     }
     .into()
 }
