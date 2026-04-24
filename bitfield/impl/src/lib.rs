@@ -10,13 +10,27 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
     let vis = input.vis;
     let ident = input.ident;
 
+    let mut checks = Vec::new();
     let size = input
         .fields
         .iter()
         .map(|f| {
             let ty = &f.ty;
+
+            for attr in &f.attrs {
+                if let syn::Meta::NameValue(syn::MetaNameValue { path, value, .. }) = &attr.meta
+                    && path.is_ident("bits")
+                {
+                    let span = value.span();
+
+                    checks.push(quote_spanned! {
+                        span => const _: [(); #value] = [(); <#ty as ::bitfield::Specifier>::BITS];
+                    });
+                }
+            }
+
             quote! {
-                <#ty as Specifier>::BITS
+                <#ty as ::bitfield::Specifier>::BITS
             }
         })
         .collect::<Vec<_>>();
@@ -29,7 +43,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
         let upper = &size[..=i];
 
         quote! {
-            pub fn #name(&self) -> <#ty as Specifier>::Type {
+            pub fn #name(&self) -> <#ty as ::bitfield::Specifier>::Type {
                 let low = 0 #(+ #low)*;
                 let upper = 0 #(+ #upper)*;
 
@@ -47,7 +61,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 
                 // Extract bits: shift right and mask
                 let mask = (1 << bit_width) - 1;
-                <#ty as Specifier>::from_u64((value >> bit_offset) & mask)
+                <#ty as ::bitfield::Specifier>::from_u64((value >> bit_offset) & mask)
             }
         }
     });
@@ -60,8 +74,8 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
         let upper = &size[..=i];
 
         quote! {
-            pub fn #name(&mut self, value: <#ty as Specifier>::Type) {
-                let value = <#ty as Specifier>::into_u64(value);
+            pub fn #name(&mut self, value: <#ty as ::bitfield::Specifier>::Type) {
+                let value = <#ty as ::bitfield::Specifier>::into_u64(value);
                 let low = 0 #(+ #low)*;
                 let upper = 0 #(+ #upper)*;
 
@@ -110,7 +124,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
             #(#setter)*
         }
 
-
+        #(#checks)*
         const _: () = {
             <<[(); (0 #(+ #size)*) % 8] as ::bitfield::checks::Mod8>::Output as ::bitfield::checks::TotalSizeIsMultipleOfEightBits>::check;
         };

@@ -25,6 +25,8 @@ pub trait Specifier {
     fn into_u64(val: Self::Type) -> u64;
 }
 
+pub fn check<const N: usize>(_array: [(); N]) {}
+
 impl Specifier for bool {
     const BITS: usize = 1;
 
