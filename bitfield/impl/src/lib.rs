@@ -22,13 +22,14 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
         .collect::<Vec<_>>();
 
     let getter = input.fields.iter().enumerate().map(|(i, f)| {
+        let ty = &f.ty;
         let ident = f.ident.as_ref();
         let name = syn::Ident::new(&format!("get_{}", ident.unwrap()), f.span());
         let low = &size[..i];
         let upper = &size[..=i];
 
         quote! {
-            pub fn #name(&self) -> u64 {
+            pub fn #name(&self) -> <#ty as Specifier>::Type {
                 let low = 0 #(+ #low)*;
                 let upper = 0 #(+ #upper)*;
 
@@ -39,26 +40,27 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
                 let bit_width = upper - low;
 
                 let bytes = unsafe { self.data.get_unchecked(byte_start..byte_end) };
-                let mut value = 0u64;
+                let mut value = 0 as <#ty as Specifier>::Type;
                 for (i, &byte) in bytes.iter().enumerate() {
-                    value |= (byte as u64) << (i * 8);
+                    value |= (byte as <#ty as Specifier>::Type) << (i * 8);
                 }
 
                 // Extract bits: shift right and mask
-                let mask = (1u64 << bit_width) - 1;
+                let mask = (1 << bit_width) - 1;
                 (value >> bit_offset) & mask
             }
         }
     });
 
     let setter = input.fields.iter().enumerate().map(|(i, f)| {
+        let ty = &f.ty;
         let ident = f.ident.as_ref();
         let name = syn::Ident::new(&format!("set_{}", ident.unwrap()), f.span());
         let low = &size[..i];
         let upper = &size[..=i];
 
         quote! {
-            pub fn #name(&mut self, value: u64) {
+            pub fn #name(&mut self, value: <#ty as Specifier>::Type) {
                 let low = 0 #(+ #low)*;
                 let upper = 0 #(+ #upper)*;
 
@@ -70,13 +72,13 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 
                 // Read current bytes
                 let bytes = unsafe { self.data.get_unchecked_mut(byte_start..byte_end) };
-                let mut current = 0u64;
+                let mut current = 0 as <#ty as Specifier>::Type;
                 for (i, &byte) in bytes.iter().enumerate() {
-                    current |= (byte as u64) << (i * 8);
+                    current |= (byte as <#ty as Specifier>::Type) << (i * 8);
                 }
 
                 // Create mask and clear old bits
-                let mask = (1u64 << bit_width) - 1;
+                let mask = (1 << bit_width) - 1;
                 current &= !(mask << bit_offset);
 
                 // Set new value
@@ -94,10 +96,6 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
         #[repr(C)]
         #vis struct #ident {
             data: [u8; (0 #(+ #size)*) / 8],
-        }
-
-        impl Specifier for #ident {
-            const BITS: usize = 0 #(+ #size)*;
         }
 
         impl #ident {

@@ -18,12 +18,41 @@ pub mod checks;
 
 pub trait Specifier {
     const BITS: usize;
+    type Type;
 }
 
-seq::seq!(N in 1..=64 {
+seq::seq!(N in 1..=8 {
     pub struct B~N;
 
     impl Specifier for B~N {
         const BITS: usize = N;
+        type Type = u8;
+    }
+});
+
+seq::seq!(N in 9..=16 {
+    pub struct B~N;
+
+    impl Specifier for B~N {
+        const BITS: usize = N;
+        type Type = u16;
+    }
+});
+
+seq::seq!(N in 17..=32 {
+    pub struct B~N;
+
+    impl Specifier for B~N {
+        const BITS: usize = N;
+        type Type = u32;
+    }
+});
+
+seq::seq!(N in 33..=64 {
+    pub struct B~N;
+
+    impl Specifier for B~N {
+        const BITS: usize = N;
+        type Type = u64;
     }
 });
