@@ -122,7 +122,7 @@ pub fn bitfield(args: TokenStream, input: TokenStream) -> TokenStream {
 pub fn derive(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as syn::ItemEnum);
 
-    let ident = input.ident;
+    let ident = &input.ident;
 
     let size = input.variants.iter().count();
 
@@ -130,7 +130,11 @@ pub fn derive(input: TokenStream) -> TokenStream {
         let size = size.trailing_zeros() as usize;
         quote! { #size }
     } else {
-        quote! {}
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "BitfieldSpecifier expected a number of variants which is a power of 2",
+        )
+        .into_compile_error()
     };
 
     let match_pat = input.variants.iter().map(|v| {
