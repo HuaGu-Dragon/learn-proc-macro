@@ -43,3 +43,26 @@ impl Mod8 for [(); 6] {
 impl Mod8 for [(); 7] {
     type Output = SevenMod8;
 }
+
+pub trait DiscriminantInRange {
+    fn check() {}
+}
+
+pub struct True;
+pub struct False;
+
+impl DiscriminantInRange for True {
+    fn check() {}
+}
+
+pub trait CheckDiscriminantInRange {
+    type Output;
+}
+
+impl CheckDiscriminantInRange for [(); 1] {
+    type Output = True;
+}
+
+impl CheckDiscriminantInRange for [(); 0] {
+    type Output = False;
+}
