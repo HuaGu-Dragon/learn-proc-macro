@@ -132,17 +132,10 @@ impl SeqInput {
                     }
                 }
                 (proc_macro2::TokenTree::Punct(punct), Mode::ReplaceSeq)
-                    if punct.as_char() == '#' =>
+                    if punct.as_char() == '#'
+                        && let Some(proc_macro2::TokenTree::Group(g)) = input.peek()
+                        && g.delimiter() == proc_macro2::Delimiter::Parenthesis =>
                 {
-                    // TODO: match if let guard
-                    if let Some(proc_macro2::TokenTree::Group(g)) = input.peek()
-                        && g.delimiter() == proc_macro2::Delimiter::Parenthesis
-                    {
-                    } else {
-                        stream.extend(std::iter::once(tt));
-                        continue;
-                    };
-
                     *found = true;
 
                     let proc_macro2::TokenTree::Group(g) = input.next().unwrap() else {
